@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ModGuard Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body {
+            background: #0f172a;
+            color: #f8fafc;
+            font-family: 'Inter', -apple-system, sans-serif;
+        }
+        .glass {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .status-badge {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+    </style>
+</head>
+<body class="p-4 min-h-screen">
+    <div class="max-w-md mx-auto">
+        <header class="flex items-center justify-between mb-8">
+            <div class="flex items-center gap-2">
+                <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">ModGuard AI</h1>
+                    <p class="text-[10px] text-gray-500">PRO ACTIVE MONITORING</p>
+                </div>
+            </div>
+            <span class="status-badge px-3 py-1 bg-green-500/20 text-green-400 text-xs rounded-full border border-green-500/30 font-medium">
+                SECURE
+            </span>
+        </header>
+
+        <div class="grid grid-cols-2 gap-4 mb-8">
+            <div class="glass p-4 rounded-2xl">
+                <p class="text-gray-400 text-xs uppercase tracking-wider mb-1">Mode</p>
+                <p id="filter-status" class="text-lg font-bold text-blue-400">-</p>
+            </div>
+            <div class="glass p-4 rounded-2xl">
+                <p class="text-gray-400 text-xs uppercase tracking-wider mb-1">Whitelist</p>
+                <p id="whitelist-count" class="text-lg font-bold text-emerald-400">0</p>
+            </div>
+        </div>
+
+        <section class="mb-8">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-widest">Recent Incidents</h2>
+                <span class="h-px flex-1 bg-gray-800 ml-4"></span>
+            </div>
+            <div id="log-container" class="space-y-3">
+                <div class="animate-pulse glass p-4 rounded-xl h-16"></div>
+                <div class="animate-pulse glass p-4 rounded-xl h-16"></div>
+            </div>
+        </section>
+
+        <footer class="fixed bottom-6 left-0 right-0 px-4 max-w-md mx-auto">
+            <div class="glass p-2 rounded-2xl flex gap-2">
+                <button onclick="window.Telegram.WebApp.close()" class="flex-1 py-3 bg-blue-600 hover:bg-blue-500 active:scale-95 rounded-xl font-semibold transition-all shadow-lg shadow-blue-600/20 text-sm">
+                    Dismiss
+                </button>
+                <button onclick="fetchStats()" class="w-12 h-12 bg-gray-800 hover:bg-gray-700 active:scale-90 rounded-xl flex items-center justify-center transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        async function fetchStats() {
+            try {
+                const res = await fetch('/api/stats');
+                const data = await res.json();
+                
+                document.getElementById('filter-status').innerText = data.settings.filterLevel.toUpperCase();
+                document.getElementById('whitelist-count').innerText = data.whitelistCount;
+                
+                const logContainer = document.getElementById('log-container');
+                logContainer.innerHTML = '';
+                
+                if (data.logs.length === 0) {
+                    logContainer.innerHTML = '<div class="text-center py-8 text-gray-500 text-sm">Clean history. No incidents found.</div>';
+                } else {
+                    data.logs.forEach(log => {
+                        const div = document.createElement('div');
+                        div.className = 'glass p-4 rounded-xl flex justify-between items-center border-l-4 border-red-500/50';
+                        div.innerHTML = `
+                            <div class="flex flex-col gap-1">
+                                <p class="text-sm font-bold text-gray-100">@${escapeHTML(log.username)}</p>
+                                <p class="text-[11px] text-gray-400">${escapeHTML(log.action)}: ${escapeHTML(log.reason)}</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-[10px] font-mono text-gray-500">${log.time.split('T')[1].split('.')[0]}</span>
+                            </div>
+                        `;
+                        logContainer.appendChild(div);
+                    });
+                }
+            } catch (err) {
+                console.error('Failed to fetch stats');
+            }
+        }
+
+        fetchStats();
+        setInterval(fetchStats, 8000);
+    </script>
+</body>
+</html>
